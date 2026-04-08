@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Listening Revision - Básico 1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; background-color: #f8fafc; }
+        .tab-active { border-bottom: 3px solid #2563eb; color: #2563eb; font-weight: 700; background-color: #eff6ff; }
+        .tab-inactive { color: #64748b; font-weight: 600; }
+        
+        /* Estilos para os botões de resposta */
+        .opt-btn { transition: all 0.2s ease; border: 2px solid #e2e8f0; }
+        .opt-btn.selected { background-color: #dbeafe; border-color: #3b82f6; color: #1e3a8a; }
+        .opt-btn.correct { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #14532d !important; }
+        .opt-btn.wrong { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #7f1d1d !important; text-decoration: line-through; }
+        
+        /* Ocultar barra de rolagem mas permitir scroll */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="pb-20">
+
+    <!-- Cabeçalho -->
+    <header class="bg-blue-700 text-white p-5 shadow-md sticky top-0 z-20">
+        <h1 class="text-xl font-bold text-center">Listening Practice</h1>
+        <p class="text-blue-200 text-xs text-center mt-1">Básico 1 - Revisão CEI</p>
+    </header>
+
+    <!-- Abas de Personagens -->
+    <nav class="bg-white flex justify-around border-b shadow-sm sticky top-[68px] z-20">
+        <button onclick="switchTab(0)" id="tab0" class="flex-1 py-3 px-2 text-sm uppercase tracking-wide tab-active">Julian</button>
+        <button onclick="switchTab(1)" id="tab1" class="flex-1 py-3 px-2 text-sm uppercase tracking-wide tab-inactive">Isabella</button>
+        <button onclick="switchTab(2)" id="tab2" class="flex-1 py-3 px-2 text-sm uppercase tracking-wide tab-inactive">Liam</button>
+    </nav>
+
+    <main class="max-w-md mx-auto mt-4 px-4 space-y-4">
+        
+        <!-- Player de Áudio -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="text-center mb-5">
+                <h2 id="charName" class="text-xl font-bold text-slate-800">Julian Ross</h2>
+                <p id="charDesc" class="text-sm text-slate-500">Canadian living in Japan</p>
+            </div>
+
+            <div class="flex items-center justify-center gap-4 mb-4">
+                <!-- Botão Play/Pause -->
+                <button id="playBtn" class="bg-blue-600 hover:bg-blue-700 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform">
+                    <svg id="playIcon" class="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+
+                <!-- Botão Tartaruga -->
+                <button id="turtleBtn" class="bg-slate-100 text-slate-600 w-12 h-12 rounded-full flex items-center justify-center border border-slate-200 active:scale-95 transition-all relative">
+                    <span class="text-xl">🐢</span>
+                    <span id="speedBadge" class="absolute -top-1 -right-1 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full hidden">0.7x</span>
+                </button>
+
+                <!-- Botão Download -->
+                <button id="downloadBtn" class="bg-slate-100 text-slate-600 w-12 h-12 rounded-full flex items-center justify-center border border-slate-200 opacity-50 cursor-not-allowed active:scale-95 transition-all" disabled>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                </button>
+            </div>
+            
+            <div id="status" class="text-center text-xs font-semibold text-blue-600 h-4">Aperte Play para gerar o áudio.</div>
+        </div>
+
+        <!-- Instrução -->
+        <p class="text-sm font-semibold text-slate-600 px-2">Listen to the audio and choose the correct answer:</p>
+
+        <!-- Container do Quiz -->
+        <div id="quizContainer" class="space-y-3">
+            <!-- Questões injetadas via JavaScript -->
+        </div>
+
+        <!-- Botão Checar Respostas -->
+        <button onclick="checkAnswers()" class="w-full bg-emerald-500 text-white font-bold py-4 rounded-xl shadow-md active:scale-95 transition-transform mt-6 mb-8 text-lg">
+            Check Answers
+        </button>
+
+    </main>
+
+    <script>
+        // ATENÇÃO PARA O GITHUB PAGES:
+        // Quando hospedar no GitHub, você precisará gerar uma API Key gratuita no Google AI Studio
+        // e colocá-la entre as aspas abaixo para que o áudio seja gerado no celular dos alunos.
+        const apiKey = ""; 
+        
+        let currentTab = 0;
+        let audio = new Audio();
+        let isTurtle = false;
+        let isGenerating = false;
+        let blobs = [null, null, null];
+        let audioUrls = [null, null, null];
+        let userAnswers = {};
+
+        // Dados completos com as 15 questões (A a O)
+        const characters = [
+            {
+                name: "Julian Ross",
+                desc: "Canadian living in Japan",
+                voice: "Charon", // Voz Masculina
+                script: "Hello. My name is Julian. My surname is Ross. It spells R O S S. I am 28 years old. I am from Canada, but I live in Japan. I am not an architect. I am a designer. This is my classroom. It is in room 12. There are 15 students in my class. My students aren't tired in my classes. Some students are excited because the classes are in the morning. My student Leo isn't sad today. He's surprised today. He won a prize in a contest. My classes are on Wednesdays. My favourite day of the week is Friday. My sister is Sophie. It spells S O P H I E. She is not from Canada. She's Italian, but she lives in Spain. My phone number is 8 5 3 1 9 4 6 2. My email is julian dot r at design dot net. Julian spells J U L I A N. Bye!",
+                questions: [
+                    { id: 'a', q: "His surname is", options: ["ROSA", "ROSS"], correct: 1 },
+                    { id: 'b', q: "He is ___ years old.", options: ["28", "38"], correct: 0 },
+                    { id: 'c', q: "He is", options: ["Canadian", "Japanese"], correct: 0 },
+                    { id: 'd', q: "He is a", options: ["designer", "architect"], correct: 0 },
+                    { id: 'e', q: "The classroom is room", options: ["12", "21"], correct: 0 },
+                    { id: 'f', q: "There are ___ students in Julian's class.", options: ["15", "50"], correct: 0 },
+                    { id: 'g', q: "Some students are ___ during classes.", options: ["tired", "excited"], correct: 1 },
+                    { id: 'h', q: "The classes are in the", options: ["morning", "evening"], correct: 0 },
+                    { id: 'i', q: "Leo is ___ today.", options: ["sad", "surprised"], correct: 1 },
+                    { id: 'j', q: "The classes are on", options: ["Wednesdays", "Thursdays"], correct: 0 },
+                    { id: 'k', q: "Julian's favourite day is", options: ["Friday", "Sunday"], correct: 0 },
+                    { id: 'l', q: "Julian's sister is", options: ["SOPHIA", "SOPHIE"], correct: 1 },
+                    { id: 'm', q: "Julian's sister is", options: ["Italian", "Spanish"], correct: 0 },
+                    { id: 'n', q: "Julian's phone number is", options: ["85319462", "85319468"], correct: 0 },
+                    { id: 'o', q: "Julian's email is", options: ["julian.r@design.net", "julien.r@design.net"], correct: 0 }
+                ]
+            },
+            {
+                name: "Isabella Silva",
+                desc: "Brazilian living in London",
+                voice: "Kore", // Voz Feminina
+                script: "Hello. My name is Isabella. My surname is Silva. It spells S I L V A. I am 32 years old. I am from Brazil, but I live in England. I am not a teacher. I am a photographer. This is my studio. It is in room 40. There are 10 students in my class. My students aren't bored in my classes. Some students are happy because the classes are in the afternoon. My student Clara isn't angry today. She's relaxed today. She finished her project. My classes are on Mondays. My favourite day of the week is Saturday. My brother is Marco. It spells M A R C O. He is not from Brazil. He's Portuguese, but he lives in Italy. My phone number is 7 4 2 2 9 0 1 5. My email is isabella dot s at photo dot com. Isabella spells I S A B E L L A. Bye!",
+                questions: [
+                    { id: 'a', q: "Her surname is", options: ["SILVE", "SILVA"], correct: 1 },
+                    { id: 'b', q: "She is ___ years old.", options: ["22", "32"], correct: 1 },
+                    { id: 'c', q: "She is", options: ["Brazilian", "English"], correct: 0 },
+                    { id: 'd', q: "She is a", options: ["teacher", "photographer"], correct: 1 },
+                    { id: 'e', q: "The studio is room", options: ["14", "40"], correct: 1 },
+                    { id: 'f', q: "There are ___ students in Isabella's class.", options: ["10", "20"], correct: 0 },
+                    { id: 'g', q: "Some students are ___ during classes.", options: ["happy", "bored"], correct: 0 },
+                    { id: 'h', q: "The classes are in the", options: ["morning", "afternoon"], correct: 1 },
+                    { id: 'i', q: "Clara is ___ today.", options: ["relaxed", "angry"], correct: 0 },
+                    { id: 'j', q: "The classes are on", options: ["Mondays", "Fridays"], correct: 0 },
+                    { id: 'k', q: "Isabella's favourite day is", options: ["Saturday", "Sunday"], correct: 0 },
+                    { id: 'l', q: "Isabella's brother is", options: ["MARCO", "MARK"], correct: 0 },
+                    { id: 'm', q: "Isabella's brother is", options: ["Portuguese", "Italian"], correct: 0 },
+                    { id: 'n', q: "Isabella's phone number is", options: ["74229015", "74229051"], correct: 0 },
+                    { id: 'o', q: "Isabella's email is", options: ["isabella.s@photo.com", "isabela.s@photo.com"], correct: 0 }
+                ]
+            },
+            {
+                name: "Liam O'Connor",
+                desc: "Irish living in Australia",
+                voice: "Fenrir", // Voz Masculina
+                script: "Hello. My name is Liam. My surname is O'Connor. It spells O C O N N O R. I am 45 years old. I am from Ireland, but I live in Australia. I am not a doctor. I am a chef. This is my kitchen. It is in room 5. There are 20 students in my class. My students aren't sad in my classes. Some students are hungry because the classes are in the evening. My student Noah isn't tired today. He is energetic today. He drank a lot of coffee. My classes are on Thursdays. My favourite day of the week is Sunday. My sister is Niamh. It spells N I A M H. She is not from Ireland. She's Scottish, but she lives in New Zealand. My phone number is 6 1 4 5 8 2 9 0. My email is liam dot o at food dot org. Liam spells L I A M. Bye!",
+                questions: [
+                    { id: 'a', q: "His surname is", options: ["CONNOR", "O'CONNOR"], correct: 1 },
+                    { id: 'b', q: "He is ___ years old.", options: ["45", "55"], correct: 0 },
+                    { id: 'c', q: "He is", options: ["Irish", "Australian"], correct: 0 },
+                    { id: 'd', q: "He is a", options: ["doctor", "chef"], correct: 1 },
+                    { id: 'e', q: "The kitchen is in room", options: ["5", "15"], correct: 0 },
+                    { id: 'f', q: "There are ___ students in Liam's class.", options: ["12", "20"], correct: 1 },
+                    { id: 'g', q: "Some students are ___ during classes.", options: ["hungry", "sad"], correct: 0 },
+                    { id: 'h', q: "The classes are in the", options: ["afternoon", "evening"], correct: 1 },
+                    { id: 'i', q: "Noah is ___ today.", options: ["tired", "energetic"], correct: 1 },
+                    { id: 'j', q: "The classes are on", options: ["Tuesdays", "Thursdays"], correct: 1 },
+                    { id: 'k', q: "Liam's favourite day is", options: ["Saturday", "Sunday"], correct: 1 },
+                    { id: 'l', q: "Liam's sister is", options: ["NIAMH", "NINA"], correct: 0 },
+                    { id: 'm', q: "Liam's sister is", options: ["Scottish", "New Zealander"], correct: 0 },
+                    { id: 'n', q: "Liam's phone number is", options: ["61458290", "61458920"], correct: 0 },
+                    { id: 'o', q: "Liam's email is", options: ["liam.o@food.org", "liam.o@food.com"], correct: 0 }
+                ]
+            }
+        ];
+
+        function switchTab(index) {
+            currentTab = index;
+            audio.pause();
+            updatePlayIcon(false);
+            
+            // Atualizar abas
+            document.querySelectorAll('nav button').forEach((b, i) => {
+                if (i === index) {
+                    b.classList.remove('tab-inactive');
+                    b.classList.add('tab-active');
+                } else {
+                    b.classList.remove('tab-active');
+                    b.classList.add('tab-inactive');
+                }
+            });
+            
+            // Atualizar Cabeçalho do Personagem
+            const char = characters[index];
+            document.getElementById('charName').innerText = char.name;
+            document.getElementById('charDesc').innerText = char.desc;
+            
+            // Habilitar/Desabilitar Download
+            const dlBtn = document.getElementById('downloadBtn');
+            if (blobs[index]) {
+                dlBtn.disabled = false;
+                dlBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                dlBtn.disabled = true;
+                dlBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            
+            document.getElementById('status').innerText = blobs[index] ? "Pronto para tocar." : "Aperte Play para gerar o áudio.";
+            
+            renderQuiz();
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quizContainer');
+            const char = characters[currentTab];
+            
+            container.innerHTML = char.questions.map((q, qIdx) => `
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                    <p class="text-sm font-semibold text-slate-700 mb-2">
+                        <span class="text-blue-600 mr-1">${q.id})</span> ${q.q}
+                    </p>
+                    <div class="grid grid-cols-2 gap-2">
+                        ${q.options.map((opt, oIdx) => `
+                            <button onclick="selectOption(${qIdx}, ${oIdx})" id="q${qIdx}o${oIdx}" class="opt-btn p-2 rounded-lg text-sm font-medium text-slate-600 bg-slate-50 w-full text-center">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+            
+            // Restaurar seleções se houver
+            char.questions.forEach((q, qIdx) => {
+                const selected = userAnswers[`${currentTab}_${qIdx}`];
+                if (selected !== undefined) {
+                    document.getElementById(`q${qIdx}o${selected}`).classList.add('selected');
+                }
+            });
+        }
+
+        function selectOption(qIdx, oIdx) {
+            const char = characters[currentTab];
+            char.questions[qIdx].options.forEach((_, i) => {
+                document.getElementById(`q${qIdx}o${i}`).classList.remove('selected', 'correct', 'wrong');
+            });
+            document.getElementById(`q${qIdx}o${oIdx}`).classList.add('selected');
+            userAnswers[`${currentTab}_${qIdx}`] = oIdx;
+        }
+
+        function checkAnswers() {
+            const char = characters[currentTab];
+            let score = 0;
+            let answered = 0;
+
+            char.questions.forEach((q, qIdx) => {
+                const selected = userAnswers[`${currentTab}_${qIdx}`];
+                if (selected !== undefined) {
+                    answered++;
+                    const btn = document.getElementById(`q${qIdx}o${selected}`);
+                    btn.classList.remove('selected');
+                    
+                    if (selected === q.correct) {
+                        btn.classList.add('correct');
+                        score++;
+                    } else {
+                        btn.classList.add('wrong');
+                        document.getElementById(`q${qIdx}o${q.correct}`).classList.add('correct');
+                    }
+                }
+            });
+
+            if(answered < char.questions.length) {
+                alert(`Você respondeu ${answered} de ${char.questions.length} questões. Termine para ver todas as respostas certas!`);
+            } else {
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            }
+        }
+
+        async function playAudio() {
+            if (isGenerating) return;
+
+            if (!audio.paused && audio.src) {
+                audio.pause();
+                updatePlayIcon(false);
+                return;
+            }
+
+            if (!blobs[currentTab]) {
+                const success = await generateAudio();
+                if (!success) return;
+            }
+
+            if (audio.src !== audioUrls[currentTab]) {
+                audio.src = audioUrls[currentTab];
+                audio.load();
+            }
+
+            audio.playbackRate = isTurtle ? 0.7 : 1.0;
+            
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    updatePlayIcon(true);
+                    document.getElementById('status').innerText = isTurtle ? "Tocando (Modo Lento)..." : "Tocando...";
+                }).catch(e => {
+                    console.error(e);
+                    document.getElementById('status').innerText = "Erro ao tocar. Tente novamente.";
+                });
+            }
+        }
+
+        async function generateAudio() {
+            const status = document.getElementById('status');
+            status.innerText = "Gerando áudio inteligente... aguarde.";
+            isGenerating = true;
+            document.getElementById('playBtn').disabled = true;
+            
+            try {
+                // Se estiver no GitHub Pages sem a chave, este fetch vai falhar.
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `Speak slowly and clearly: ${characters[currentTab].script}` }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: characters[currentTab].voice } } }
+                        }
+                    })
+                });
+                
+                if(!response.ok) throw new Error("Falha na API. Verifique a API Key.");
+
+                const result = await response.json();
+                const b64 = result.candidates[0].content.parts[0].inlineData.data;
+                const mimeType = result.candidates[0].content.parts[0].inlineData.mimeType;
+                const sampleRate = parseInt(mimeType.split('rate=')[1]) || 24000;
+                
+                const binary = atob(b64);
+                const pcmData = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) pcmData[i] = binary.charCodeAt(i);
+                
+                const wavBuffer = pcmToWav(pcmData, sampleRate);
+                const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+                
+                blobs[currentTab] = blob;
+                audioUrls[currentTab] = URL.createObjectURL(blob);
+                
+                const dlBtn = document.getElementById('downloadBtn');
+                dlBtn.disabled = false;
+                dlBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                status.innerText = "Áudio pronto!";
+                return true;
+            } catch (e) {
+                console.error(e);
+                status.innerText = "Erro na geração. Verifique sua conexão ou API Key.";
+                return false;
+            } finally {
+                isGenerating = false;
+                document.getElementById('playBtn').disabled = false;
+            }
+        }
+
+        function pcmToWav(pcmData, sampleRate) {
+            const header = new ArrayBuffer(44);
+            const view = new DataView(header);
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + pcmData.length, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, pcmData.length, true);
+            const wav = new Uint8Array(header.byteLength + pcmData.byteLength);
+            wav.set(new Uint8Array(header), 0);
+            wav.set(new Uint8Array(pcmData), header.byteLength);
+            return wav.buffer;
+        }
+
+        function updatePlayIcon(playing) {
+            const icon = document.getElementById('playIcon');
+            if(playing) {
+                icon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'; // Pause
+                icon.classList.remove('ml-1');
+            } else {
+                icon.innerHTML = '<path d="M8 5v14l11-7z"/>'; // Play
+                icon.classList.add('ml-1');
+            }
+        }
+
+        // Eventos dos Botões Fixos
+        document.getElementById('playBtn').addEventListener('click', playAudio);
+        
+        document.getElementById('turtleBtn').addEventListener('click', () => {
+            isTurtle = !isTurtle;
+            audio.playbackRate = isTurtle ? 0.7 : 1.0;
+            
+            const btn = document.getElementById('turtleBtn');
+            const badge = document.getElementById('speedBadge');
+            
+            if (isTurtle) {
+                btn.classList.add('border-amber-400', 'bg-amber-50');
+                badge.classList.remove('hidden');
+            } else {
+                btn.classList.remove('border-amber-400', 'bg-amber-50');
+                badge.classList.add('hidden');
+            }
+            
+            if (!audio.paused) {
+                document.getElementById('status').innerText = isTurtle ? "Tocando (Modo Lento)..." : "Tocando...";
+            }
+        });
+        
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            if (!audioUrls[currentTab]) return;
+            const a = document.createElement('a');
+            a.href = audioUrls[currentTab];
+            a.download = `Listening_Basic1_${characters[currentTab].name.split(' ')[0]}.wav`;
+            a.click();
+        });
+
+        audio.onended = () => {
+            updatePlayIcon(false);
+            document.getElementById('status').innerText = "Fim do áudio.";
+        };
+
+        // Iniciar
+        renderQuiz();
+    </script>
+</body>
+</html>
